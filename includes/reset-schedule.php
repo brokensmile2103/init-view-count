@@ -231,6 +231,12 @@ function init_plugin_suite_view_count_reset_counts() {
 	// Toàn bộ thao tác trên chạy bằng SQL thuần → flush cache đúng 1 lần cho các post đã đụng tới.
 	init_plugin_suite_view_count_flush_meta_cache_many( $touched );
 
+	// v2.0.8: thứ hạng theo ngày / tuần / tháng vừa đổi → làm mới cache WP_Query đúng 1 lần (trước
+	// đây việc này xảy ra ngẫu nhiên hàng nghìn lần qua add_post_meta() ở lượt xem đầu mỗi bài).
+	if ( ! empty( $touched ) && function_exists( 'wp_cache_set_posts_last_changed' ) ) {
+		wp_cache_set_posts_last_changed();
+	}
+
 	$summary = array(
 		'total_posts'    => count( $posts ),
 		'reset_day'      => $enable_day,

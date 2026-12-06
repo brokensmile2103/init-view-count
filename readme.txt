@@ -2,9 +2,9 @@
 Contributors: brokensmile.2103
 Tags: post views, view counter, trending posts, REST API, shortcode
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.7
+Stable tag: 2.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -387,6 +387,11 @@ It's optional and off by default. Enabling it makes the `/count` endpoint reject
 6. Frontend view – ranking display (this week), dark mode interface.
 
 == Changelog ==
+
+= 2.0.8 – December 6, 2026 =
+- Improvement: the first view of a post after a daily, weekly or monthly reset no longer clears the site-wide query cache (WordPress 6.3+ with Redis or Memcached)
+- Improvement: new counter rows are created directly in the database instead of through `add_post_meta()`, which invalidated every cached `WP_Query` / `get_posts` result once per post
+- Improvement: the query cache is now refreshed exactly once after each reset, so day / week / month rankings stay up to date
 
 = 2.0.7 – November 14, 2026 =
 - Fix: when the scroll area (or the whole page) fit on screen at first load – images not loaded yet, content still a loading placeholder or inserted later – the scroll check passed immediately, so a view counted after the delay without any scrolling. This case now only counts once the page has finished loading and the layout has been stable for 1 second, and it is checked again right before sending, so content that grows in the meantime requires real scrolling

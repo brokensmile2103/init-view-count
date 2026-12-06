@@ -148,8 +148,35 @@ function init_plugin_suite_view_count_insert_or_increment( $post_id, $meta_key, 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Khoá có tên của MySQL, không có gì để cache.
 	$locked = 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock_name, 3 ) );
 
-	// $unique = true để tránh insert trùng nếu có request khác vừa insert xong.
-	if ( false === add_post_meta( $post_id, $meta_key, $offset, true ) ) {
+	// v2.0.8: tạo row bằng SQL trực tiếp thay cho add_post_meta(). add_post_meta() chạy hook
+	// added_post_meta → WordPress 6.3+ đổi mốc "posts last_changed" → mọi cache WP_Query /
+	// get_posts của CẢ SITE (Redis / Memcached) bị vô hiệu. Sau mỗi lần reset ngày / tuần / tháng,
+	// lượt xem đầu tiên của TỪNG bài đi vào nhánh này → hàng nghìn lần xoá cache mỗi ngày trên
+	// site lớn. Vẫn kiểm tra "đã có row chưa" trong khoá như trước (không tạo trùng).
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Kiểm tra trực tiếp DB trong khoá, không được dùng cache.
+	$exists = (bool) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s LIMIT 1",
+			$post_id,
+			$meta_key
+		)
+	);
+
+	$inserted = false;
+	if ( ! $exists ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Ghi trực tiếp có chủ đích (xem trên).
+		$inserted = false !== $wpdb->insert(
+			$wpdb->postmeta,
+			array(
+				'post_id'    => $post_id,
+				'meta_key'   => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => (string) $offset, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			),
+			array( '%d', '%s', '%s' )
+		);
+	}
+
+	if ( ! $inserted ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Xem giải thích ở init_plugin_suite_view_count_atomic_increment().
 		$wpdb->query(
 			$wpdb->prepare(
@@ -165,6 +192,9 @@ function init_plugin_suite_view_count_insert_or_increment( $post_id, $meta_key, 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Nhả khoá có tên của MySQL.
 		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
 	}
+
+	// Ghi bằng SQL → tự xoá cache post meta của bài (add_post_meta() trước đây tự làm việc này).
+	wp_cache_delete( $post_id, 'post_meta' );
 }
 
 /**
